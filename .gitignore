@@ -1,0 +1,15 @@
+.DS_Store
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+.env*
+wandb/
+*.pt
+*.pth
+*.safetensors
+*.pkl
+*.npy
+*.csv
+*.xlsx
+*.zip
+checkpoint-*/
