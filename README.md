@@ -1,27 +1,27 @@
-# Распознавание именованных сущностей и сжатие BERT
+# Compressing BERT for named entity recognition
 
-[Ноутбук с экспериментами](nlp-hw3.ipynb) · [Отчёт к работе](report.pdf)
+[Experiment notebook](nlp-hw3.ipynb) · [Report in Russian](report.pdf)
 
-В этой работе я выяснял, насколько сильно меняется качество распознавания именованных сущностей, если ограничить размер модели 20 млн параметров. Для сравнения сначала дообучил `bert-base-cased` на CoNLL-2003. У исходной модели с классификатором получилось почти 108 млн параметров.
+How much accuracy does BERT retain when the model has to fit within 20 million parameters? The starting point for this comparison was `bert-base-cased` fine-tuned on CoNLL-2003. With its token classification head, the model had nearly 108 million parameters.
 
-Отдельно пришлось разобраться с разметкой. В CoNLL-2003 метка относится к целому слову, а токенизатор BERT может разбить его на несколько частей. Если слово открывает новую сущность, я оставлял метку `B-` у первого субтокена, а остальным присваивал `I-` того же типа. Специальные токены при оценке пропускал.
+One detail mattered throughout the experiments. CoNLL-2003 assigns a label to each word, while BERT can split a word into several tokens. When a word begins an entity, the first token keeps the `B-` tag and subsequent tokens receive the corresponding `I-` tag. Special tokens are excluded from scoring.
 
-## Результаты на тестовой выборке CoNLL-2003
+## Results on the CoNLL-2003 test set
 
-| Модель | Параметров, млн | Micro-F1 по сущностям |
+| Model | Parameters (millions) | Entity-level micro-F1 |
 | --- | ---: | ---: |
-| BERT после дообучения | 107,73 | 90,43% |
-| BERT с факторизацией матрицы эмбеддингов | 87,36 | 86,31% |
-| Модель после дистилляции | 18,16 | 73,70% |
-| Модель с факторизацией промежуточных слоёв | 15,18 | 72,98% |
-| Модель с общими весами слоёв | 10,35 | 65,67% |
+| Fine-tuned BERT | 107.73 | 90.43% |
+| BERT with a factorized embedding matrix | 87.36 | 86.31% |
+| Distilled student | 18.16 | 73.70% |
+| Model with factorized intermediate layers | 15.18 | 72.98% |
+| Model with shared layer weights | 10.35 | 65.67% |
 
-Среди приведённых моделей, которые уложились в ограничение, лучший результат дала дистилляция. Мне также показалось интересным сравнение с факторизацией промежуточных слоёв. Эта модель оказалась ещё на 3 млн параметров меньше и уступила всего 0,72 процентного пункта по F1.
+The distilled student achieved the highest F1 among the models that met the size limit. The model with factorized intermediate layers came within **0.72 percentage points** of that score while using nearly three million fewer parameters.
 
-В таблице приведены сохранённые результаты заданий 2–6. Метрику считал через `seqeval` на тестовой части CoNLL-2003. У обучения с дистилляцией в задании 4 я остановил запуск вручную, поэтому для этой модели привожу оценку на момент остановки. В отчёте подробнее разобраны инициализация весов и выбор архитектуры.
+The table summarizes the saved evaluations from Tasks 2–6. Each run used `seqeval` to compute entity-level micro-F1 on the same test split. Training in Task 4 stopped manually, so the distillation score reflects the student at the point of interruption. The report discusses how the choice of architecture and weight initialization affected training.
 
-## О ноутбуке
+## Notebook and data
 
-Курс «Глубинное обучение для текстовых данных», ФКН ВШЭ, ДЗ № 3. Условия, код и выводы ячеек сохранены вместе. Из копии для GitHub убраны служебные ссылки на запуски в Weights & Biases.
+The notebook comes from Assignment 3 of *Deep Learning for Text Data* at HSE University's Faculty of Computer Science. It includes the original tasks, code and saved results. The GitHub copy omits links to personal Weights & Biases runs.
 
-Для повторения экспериментов нужны PyTorch, Transformers, Datasets, Accelerate, Hugging Face Hub, NumPy и seqeval. Данные загружаются из `eriktks/conll2003`. В начале ноутбука демонстрационный вызов `align_labels_with_tokens` стоит раньше определения функции. При последовательном запуске сначала выполните ячейку с определением. Для запуска без W&B можно отключить интеграцию через `report_to="none"` в настройках Trainer и пропустить ячейки журналирования.
+The experiments use PyTorch, Transformers, Datasets, Accelerate, Hugging Face Hub, NumPy and seqeval. The data come from `eriktks/conll2003`. The first example calls `align_labels_with_tokens` before its definition appears in the notebook. A fresh session requires the label mappings and function definition to run before that example. Training can run without Weights & Biases by setting `report_to="none"` in the Trainer arguments and skipping the logging cells.
